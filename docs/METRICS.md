@@ -242,6 +242,61 @@ exact file.
 The detector checkpoints are a separate matter: two pretrained weights under
 AGPL-3.0, fetched by `scripts/fetch_models.py`, never vendored.
 
+## Evaluasi Lintas Klip (5-Fold Group CV pada Dataset MOTOR)
+
+Untuk menguji generalisasi di luar satu klip tunggal dan menghilangkan kebocoran
+kalibrasi pada data yang sama (*in-sample leakage*), pengujian dilanjutkan
+dengan **5-Fold Group Cross-Validation** menggunakan subset kamera depan dari
+[`Voxel51/motor_two_wheel_rider`](https://huggingface.co/datasets/Voxel51/motor_two_wheel_rider)
+(dataset MOTOR, 1920x1080 pada 30 fps, lalu lintas roda dua Asia Selatan).
+
+Seluruh klip dari sesi perjalanan yang sama (`video_id`) dikelompokkan utuh ke
+dalam satu fold sehingga tidak ada frame berdekatan yang terbelah antara data
+latih dan data uji.
+
+- **Subset data:** 28 klip `front` dari seluruh 14 sesi berkendara unik
+  (`video_id`), mencakup kepadatan `High` (13), `Low` (8), dan `Medium` (7)
+  pada manuver `weaving through traffic` (6), `going straight` (6),
+  `near collision` (5), `lane change` (3), `obstruction avoidance` (3),
+  `overtake` (2), `violation` (2), dan `right turn` (1).
+- **Gold set:** 168 frame (6 per klip) berlabel manusia (`SAFE`: 68,
+  `TIGHT`: 65, `BLOCKED`: 35).
+- **Metode:** Setiap fold mencari ambang `(safe_ratio, tight_ratio)` terbaik
+  pada 4 fold latih (memaksimalkan akurasi 3-kelas dengan syarat
+  `unsafe_safe == 0`), lalu mengujinya pada fold uji yang belum pernah dilihat
+  menggunakan aturan produksi `verdict.decide()`.
+
+### Perbandingan Out-of-Fold (`coco` vs `mixed`)
+
+| Detektor & mode | Akurasi biner per fold | Akurasi 3-kelas per fold | Biner gabungan | 3-kelas gabungan | Dinilai / UNKNOWN | `unsafe_SAFE` |
+|---|---|---|---|---|---|---|
+| **`mixed` (kalibrasi per fold `1.0–1.1 / 0.4`)** | **79.0% ± 9.7%** | **64.6% ± 9.9%** | **78.7%** | **64.6%** | 164 / 4 | 2 |
+| `mixed` (bawaan `1.8 / 0.4`) | 71.4% ± 18.8% | 56.9% ± 5.8% | 70.7% | 56.7% | 164 / 4 | 2 |
+| `coco` (kalibrasi per fold `1.0–2.4 / 0.4–0.5`) | 71.6% ± 13.8% | 54.3% ± 9.3% | 71.2% | 53.8% | 160 / 8 | 2 |
+| `coco` (bawaan `1.8 / 0.4`) | 72.9% ± 15.4% | 55.8% ± 9.6% | 72.5% | 55.0% | 160 / 8 | **1** |
+
+### Temuan Utama Lintas 14 Sesi Berkendara
+
+1. **Peringkat kembali berbalik di lalu lintas padat roda dua:** Berbeda dari
+   klip YouTube Short sebelumnya yang dimenangkan `coco`, pada dataset MOTOR
+   detektor `mixed` mengungguli `coco` di seluruh metrik akurasi (+7,4 poin
+   biner, +10,3 poin 3-kelas) dan memangkas jumlah `UNKNOWN` menjadi separuhnya
+   (4 vs 8).
+2. **Kalibrasi per fold menstabilkan `mixed`, tetapi tidak stabil pada `coco`:**
+   Pada `mixed`, kalibrasi memilih `1.0 / 0.4` di 4 dari 5 fold (dan `1.1 / 0.4`
+   di fold 5), menaikkan recall `SAFE` dari 34,3% (`1.8 / 0.4`) menjadi 58,2%
+   tanpa menambah `unsafe_SAFE`. Pada `coco`, ambang hasil latih berubah-ubah
+   antara `1.0` hingga `2.4` dan sedikit lebih rendah daripada bawaan `1.8 / 0.4`.
+3. **Risiko keselamatan out-of-fold terlihat nyata:** Walau setiap fold latih
+   mewajibkan `unsafe_safe == 0`, masih terdapat 2 frame `BLOCKED` yang salah
+   ditebak `SAFE` pada data uji baru (serta recall `BLOCKED` sebesar 50,0% pada
+   kedua detektor). Nol kesalahan pada satu klip uji tunggal tidak menjamin
+   nol kesalahan pada perjalanan lain.
+
+Untuk penjelasan rinci tiap fold, confusion matrix gabungan, dan panduan
+membaca metrik dalam bahasa Indonesia, lihat
+[docs/HASIL_CROSS_VALIDATION.md](HASIL_CROSS_VALIDATION.md).
+
 ## What is deliberately not measured
 
 - **Detector mAP.** No labelled bounding-box test split exists for this footage,
@@ -249,7 +304,11 @@ AGPL-3.0, fetched by `scripts/fetch_models.py`, never vendored.
 - **Real-world overtaking safety.** Nobody has validated that a `SAFE` verdict
   corresponds to a genuinely safe pass. That would need instrumented riding and
   is out of scope for a learning project.
-- **Cross-clip generalisation.** One clip, one route, one lighting condition.
+- **Generalisasi multi-klip lokal Indonesia & skor pipeline temporal.** Angka
+  `clip_001.mp4` hanya berasal dari 1 klip, sedangkan CV 5-fold di atas memakai
+  klip siang hari Asia Selatan (`MOTOR`) yang dinilai per-frame (belum
+  mengikutsertakan filter median 2,0 detik, histeresis 0,5 detik, maupun
+  pelacak laju pendekatan TTC).
 - **Night and rain.** Untested.
 - **The browser engine's accuracy.** The TensorFlow.js path shares the geometry
   but not the detector, and nothing here has been measured for it.
@@ -262,4 +321,9 @@ AGPL-3.0, fetched by `scripts/fetch_models.py`, never vendored.
 .venv/Scripts/python.exe -m mototrack.cli compare-detectors
 .venv/Scripts/python.exe scripts/calibrate.py --detector coco
 .venv/Scripts/python.exe scripts/measure_display.py
+
+# Multi-ride 5-fold Group CV pada subset kamera depan MOTOR:
+.venv/Scripts/python.exe scripts/fetch_motor_clips.py --count 28
+.venv/Scripts/python.exe scripts/label_gold.py --gold data/gold/motor_gold.csv
+.venv/Scripts/python.exe scripts/cross_validate.py --gold data/gold/motor_gold.csv --folds 5 --json out/motor_cv_report.json
 ```
