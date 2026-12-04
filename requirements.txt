@@ -1,0 +1,3 @@
+# Runtime dependencies are maintained in pyproject.toml.
+# Run from the repository root; editable installation also installs MotoTrack.
+-e .

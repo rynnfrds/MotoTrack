@@ -39,6 +39,20 @@ video -> YOLO26n detect + track -> corridor geometry -> gap ratio -> verdict
 
 Requires Python 3.12 and `ffmpeg` on PATH.
 
+Install with pip from the repository root:
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/fetch_models.py --all
+```
+
+Alternatively, with Conda, run `conda env create -f environment.yml` from the
+repository root and then `conda activate mototrack`. The environment includes
+ffmpeg; download the weights with `python scripts/fetch_models.py --all`.
+For the optional desktop window or development tools, install `.[desktop]` or
+`.[dev]` with pip. The notebook installs its own training dependencies in its
+active Jupyter kernel and supports both local Jupyter and Google Colab.
+
 ```bash
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
