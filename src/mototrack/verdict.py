@@ -74,6 +74,8 @@ def decide(
     center_covered: bool,
     empty_corridor_confirmed: bool,
     min_detections: int = config.MIN_CONFIDENT_DETECTIONS,
+    safe_ratio: float = config.VERDICT_SAFE_RATIO,
+    tight_ratio: float = config.VERDICT_TIGHT_RATIO,
 ) -> FrameVerdict:
     """Combine geometry, motion and detection confidence into one verdict.
 
@@ -114,7 +116,7 @@ def decide(
         )
 
     ratio = gap.gap_ratio
-    verdict = classify_ratio(ratio)
+    verdict = classify_ratio(ratio, safe_ratio=safe_ratio, tight_ratio=tight_ratio)
     reasons = ["gap_ratio"]
 
     # A vehicle directly ahead closes the line no matter how much room opens
