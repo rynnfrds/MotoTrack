@@ -47,6 +47,10 @@ It is the same FastAPI app on loopback, so everything below applies unchanged.
 The window picks the next free port automatically instead of refusing to start,
 which matters when port 8770 is already busy.
 
+## Built-in traffic clip
+
+Click **Demo Traffic Clip** in the desktop app. It records a synthetic route and automatically starts analysis using the selected local model. In Verdict Classifier mode, YOLO26n COCO draws boxes and the team classifier supplies the verdict. The Vercel browser-only demo uses scripted detections to show the corridor logic. To run the two team models on the web, upload a clip and connect an HTTPS FastAPI backend with the weights installed.
+
 ## A demo that shows the thing working
 
 1. Open the UI. Drop a motovlog clip, pick `mixed`, press Analyse.

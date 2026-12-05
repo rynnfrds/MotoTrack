@@ -41,6 +41,18 @@ def test_probe_rejects_missing_file():
         probe("does-not-exist.mp4")
 
 
+def test_probe_counts_frames_in_browser_style_webm(tiny_clip, tmp_path):
+    path = tmp_path / "recording.webm"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", tiny_clip, "-c:v", "libvpx-vp9",
+         "-live", "1", str(path)],
+        check=True, capture_output=True,
+    )
+    meta = probe(str(path))
+    assert meta.frame_count == 8
+    assert meta.duration_s == pytest.approx(0.8)
+
+
 def test_probe_rejects_non_video(tmp_path):
     path = tmp_path / "notvideo.mp4"
     path.write_bytes(b"definitely not a video" * 50)

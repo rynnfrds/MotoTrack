@@ -102,7 +102,7 @@ async def index(request: Request):
         request,
         "index.html",
         {
-            "detectors": sorted(config.MODEL_FILES),
+            "detectors": sorted(config.ANALYSIS_MODELS),
             "default_detector": config.DEFAULT_DETECTOR,
             "max_mb": config.MAX_UPLOAD_BYTES // (1024 * 1024),
             "max_seconds": int(config.MAX_WEB_VIDEO_SECONDS),
@@ -115,7 +115,7 @@ async def create_job(
     file: UploadFile = File(...),
     detector: str = Form(config.DEFAULT_DETECTOR),
 ):
-    if detector not in config.MODEL_FILES:
+    if detector not in config.ANALYSIS_MODELS:
         raise HTTPException(400, f"unknown detector {detector!r}")
 
     name = os.path.basename(file.filename or "")
@@ -246,7 +246,7 @@ async def health(request: Request):
     # window shifts to a free port when 8770 is taken, and a health check that
     # echoed the default made that shift invisible.
     bound = request.url.port or config.DEFAULT_PORT
-    return {"ok": True, "port": bound, "detectors": sorted(config.MODEL_FILES)}
+    return {"ok": True, "port": bound, "detectors": sorted(config.ANALYSIS_MODELS)}
 
 
 os.makedirs(JOBS_DIR, exist_ok=True)

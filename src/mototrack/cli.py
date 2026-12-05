@@ -223,7 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("-o", "--out", default=None, help="output directory")
     analyze.add_argument(
         "--detector",
-        choices=sorted(config.MODEL_FILES),
+        choices=sorted(config.ANALYSIS_MODELS),
         default=config.DEFAULT_DETECTOR,
         help="which checkpoint to run (default: %(default)s)",
     )

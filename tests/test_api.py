@@ -31,7 +31,7 @@ def test_health_reports_detectors(client):
     assert response.status_code == 200
     payload = response.json()
     assert payload["ok"] is True
-    assert set(payload["detectors"]) == set(config.MODEL_FILES)
+    assert set(payload["detectors"]) == {"coco", "mixed", "dashcam", "verdict"}
 
 
 def test_index_page_lists_detectors(client):

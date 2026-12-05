@@ -51,6 +51,7 @@ MAX_WEB_VIDEO_SECONDS = 90.0
 DETECTOR_COCO = "coco"
 DETECTOR_MIXED = "mixed"
 DETECTOR_DASHCAM = "dashcam"
+VERDICT_CLASSIFIER = "verdict"
 DEFAULT_DETECTOR = DETECTOR_COCO
 
 MODEL_FILES = {
@@ -71,6 +72,8 @@ MODEL_FILES = {
         "filename": "motorcycle_dashcam_yolo26n_fineTune.pt",
     },
 }
+
+ANALYSIS_MODELS = (*MODEL_FILES, VERDICT_CLASSIFIER)
 
 DEPTH_MODEL = {
     "filename": "yolo26n-depth.pt",

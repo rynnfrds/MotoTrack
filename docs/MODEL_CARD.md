@@ -81,52 +81,17 @@ the data cannot distinguish the candidates inside it and a lower bar would call 
 corridor clear on less evidence. `tests/test_verdict.py` asserts the shipped
 numbers so they cannot silently revert to guesses.
 
-## Training data and provenance of the clip
+## Team models and training data
 
-The clip used for evaluation is third-party footage from a public YouTube Short
-(`youtube.com/shorts/5zzcCtHc3xg`, "macet nyalip motovlog viral"). It is not
-openly licensed. It is not redistributed in this repository; `data/raw/`,
-`data/gold/` and `out/` are gitignored, and the frame indices in
-`data/gold/gold.csv` refer to that exact file.
-
-Anyone re-running the evaluation must supply their own clip and re-label the gold
-set. The numbers in `docs/METRICS.md` are evidence about this footage, not a
-claim about ego-POV motorcycle video in general.
-
-## Failure modes, explicitly
-
-| Situation | Behaviour |
-|---|---|
-| Night, rain, tunnel, heavy glare | Detection count collapses; verdict becomes `UNKNOWN` with reason `low_detections` rather than guessing. |
-| Camera roll while leaning | The corridor is frame-fixed, so a lean rotates the road out of it. Documented, not corrected by default. |
-| Oncoming traffic | Not modelled. The verdict only describes space ahead in your corridor. |
-| Side-lane entry, vehicles about to change lane | Not modelled. There is no motion prediction of other road users. |
-| Traffic in the opposite lane | Not modelled as a separate lane. An oncoming vehicle that overlaps the corridor counts as an obstacle, which fails toward caution. |
-| Two lorries closing in on both sides | Detected as two blocked intervals with one narrow free gap between them. This is the case that exposed the bottom-centre bug: the gap is measured correctly only because each lorry's box extent now counts. |
-| A bus where a car is expected | `4-wheeler` unifies sedans through buses, so assumed height is wrong and the metre estimate degrades. The band and the ratio are more robust than the metre figure. |
-| Ego bike bodywork in frame | Discounted only when the box is anchored at the bottom edge **and** spans 75% or more of frame width, so a genuinely close vehicle is never masked away. |
-| Portrait 9:16 footage | Supported; the corridor is defined in relative coordinates. |
-
-## Training data and provenance
-
-No checkpoint shipped with this project was trained by it. Both are third-party.
-
-`scripts/colab_train.ipynb` provides an optional fine-tuning path: it starts from
-`yolo26n.pt` and trains on the Visaitech mixed-traffic dataset (239 train / 54 val
-labelled frames; the 203 raw clips, CC-BY-4.0, are not needed). Training it is not
-required for any feature described here.
-
-The notebook includes a fix for a real defect in that dataset: its published
-`data.yaml` sets `path: .`, which Ultralytics resolves against the current working
-directory, so training fails with `images not found` unless the path is rewritten
-to an absolute one.
+- **Dashcam detector.** YOLO26n fine-tuned on 236 Motorcycle Dashcam v2 images using Roboflow's person and vehicle boxes. The training notebook is `scripts/colab_train_yolo_boxes.ipynb`.
+- **Verdict Classifier.** A weighted linear classifier trained on grayscale intensities and image gradients from the team's SAFE, TIGHT, and BLOCKED labels. The training script groups augmentations by source frame. YOLO26n COCO provides display boxes in this mode and the classifier provides the verdict. Gap and range are not computed in this mode. Training is reproducible with `scripts/colab_train.ipynb`.
+- Both experiments use images from one ride. See [evaluation results](METRICS.md#motorcycle-dashcam-experiments) for test sizes and limitations.
 
 ## Licence
 
 The Ultralytics package and both checkpoints are **AGPL-3.0**. This project
 inherits that obligation: if it is ever offered as a network service, the source
-must be made available. Weights are not vendored into the repository; they are
-fetched by `scripts/fetch_models.py` into a gitignored `models/` directory.
+must be made available. Weights are kept in the Git-ignored `models/` directory. The fetch script downloads third-party weights. Team weights come from training or a copy of the corresponding experiment artifact.
 
 ## Intended use
 

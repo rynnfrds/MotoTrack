@@ -297,10 +297,20 @@ Untuk penjelasan rinci tiap fold, confusion matrix gabungan, dan panduan
 membaca metrik dalam bahasa Indonesia, lihat
 [docs/HASIL_CROSS_VALIDATION.md](HASIL_CROSS_VALIDATION.md).
 
+## Motorcycle Dashcam experiments
+
+| Experiment | Evaluation split | Result |
+|---|---|---|
+| YOLO26n Dashcam box detection | 22 validation images | mAP@0.50 86.2%, mAP@0.50:0.95 54.1% |
+| YOLO26n Dashcam box detection | 12 test images | mAP@0.50 75.0%, mAP@0.50:0.95 43.1%, precision 87.0%, recall 71.0% |
+| COCO and Dashcam verdicts through corridor geometry | Same 12 test images | COCO 5/11 scored, 1 UNKNOWN. Dashcam 2/12. |
+| Team Verdict Classifier | Separate balanced split of 9 source frames | 7/9 correct. SAFE 3/3, TIGHT 1/3, BLOCKED 3/3. |
+
+Two TIGHT frames were predicted SAFE by the classifier. All Dashcam images come from one recording. The display-only COCO boxes in Verdict Classifier mode do not affect these classification metrics.
+
 ## What is deliberately not measured
 
-- **Detector mAP.** No labelled bounding-box test split exists for this footage,
-  so no mAP figure is claimed for either checkpoint on this domain.
+- **Comparable detector mAP across all checkpoints.** The original motovlog has no box annotations. The Dashcam mAP above applies only to the fine-tuned detector on Motorcycle Dashcam v2.
 - **Real-world overtaking safety.** Nobody has validated that a `SAFE` verdict
   corresponds to a genuinely safe pass. That would need instrumented riding and
   is out of scope for a learning project.

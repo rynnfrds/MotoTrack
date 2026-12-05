@@ -125,7 +125,7 @@ def _fit_scale(
 def draw_hud(
     frame: np.ndarray,
     verdict: str,
-    gap: CorridorGap,
+    gap: CorridorGap | None,
     reason: str,
     t_seconds: float | None = None,
     raw_verdict: str | None = None,
@@ -149,19 +149,20 @@ def draw_hud(
     lines: list[tuple[str, float, int, tuple]] = [
         (verdict, 0.95 * scale, 2, color),
     ]
-    if gap.n_candidates == 0:
-        detail = "this frame: corridor empty"
-    elif not math.isfinite(gap.gap_ratio):
-        detail = "this frame: gap unbounded"
-    else:
-        detail = f"this frame: gap {gap.gap_ratio:.2f} vehicle-widths"
-    lines.append((detail, 0.5 * scale, 1, (240, 240, 240)))
+    if gap is not None:
+        if gap.n_candidates == 0:
+            detail = "this frame: corridor empty"
+        elif not math.isfinite(gap.gap_ratio):
+            detail = "this frame: gap unbounded"
+        else:
+            detail = f"this frame: gap {gap.gap_ratio:.2f} vehicle-widths"
+        lines.append((detail, 0.5 * scale, 1, (240, 240, 240)))
 
-    if gap.gap_m is not None:
-        caveat = f"~{gap.gap_m:.1f} m estimated, not a sensor"
-    else:
-        caveat = "range estimate unavailable"
-    lines.append((caveat, 0.42 * scale, 1, (185, 185, 185)))
+        if gap.gap_m is not None:
+            caveat = f"~{gap.gap_m:.1f} m estimated, not a sensor"
+        else:
+            caveat = "range estimate unavailable"
+        lines.append((caveat, 0.42 * scale, 1, (185, 185, 185)))
 
     if raw_verdict and raw_verdict != verdict:
         stamp = f"holding {verdict} (frame reads {raw_verdict})"
@@ -206,14 +207,16 @@ def annotate(
     gap: CorridorGap | None = None,
     t_seconds: float | None = None,
     raw_verdict: str | None = None,
+    classification_only: bool = False,
 ) -> np.ndarray:
     """Return a new annotated copy; the input frame is left untouched."""
     out = frame.copy()
     height, width = out.shape[:2]
-    if gap is None:
-        gap = compute_gap(detections, width, height)
-    draw_corridor(out, verdict)
-    draw_detections(out, detections, gap.blocking_ids)
+    if not classification_only:
+        if gap is None:
+            gap = compute_gap(detections, width, height)
+        draw_corridor(out, verdict)
+    draw_detections(out, detections, gap.blocking_ids if gap is not None else ())
     draw_hud(out, verdict, gap, reason, t_seconds, raw_verdict=raw_verdict)
     return out
 

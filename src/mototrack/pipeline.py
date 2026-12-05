@@ -19,6 +19,7 @@ from .io import VideoMeta, VideoWriter, ensure_dir, iter_frames, probe
 from .overlay import annotate, draw_timeline
 from .smoothing import DetectionSmoother
 from .verdict import ClosingRateTracker, FrameVerdict, VerdictStabilizer, decide
+from .verdict_classifier import VerdictClassifier
 
 EMPTY_CONFIRM_SECONDS = 1.0
 
@@ -135,8 +136,11 @@ def analyse(
     out_dir = out_dir or os.path.join(config.OUT_DIR, os.path.splitext(os.path.basename(video_path))[0])
     ensure_dir(out_dir)
 
+    classifier = (
+        VerdictClassifier() if detector is None and detector_kind == config.VERDICT_CLASSIFIER else None
+    )
     if detector is None:
-        detector = build_detector(detector_kind)
+        detector = build_detector(config.DETECTOR_COCO if classifier is not None else detector_kind)
     else:
         detector_kind = getattr(detector, "name", detector_kind)
 
@@ -175,45 +179,53 @@ def analyse(
 
             t_seconds = index / meta.fps
             frame_started = time.perf_counter()
-            # Smooth boxes and coast brief dropouts before any geometry reads
-            # them, so a one-sample miss neither erases a box from the display
-            # nor reopens the corridor in the verdict.
-            detections = smoother.update(
-                detector.infer(frame, persist=True), t_seconds
-            )
-
-            gap = compute_gap(detections, meta.width, meta.height)
-            centre_closed = corridor_center_covered(detections, meta.width, meta.height)
-
-            blocking_distance = None
-            if gap.blocking_ids:
-                for det in detections:
-                    if det.track_id in gap.blocking_ids:
-                        blocking_distance = estimate_distance_m(
-                            det.cls_name, det.height, meta.width
-                        )
-                        closing.update(det.track_id, blocking_distance)
-                        break
-
-            closing_fast = False
-            if gap.blocking_ids:
-                closing_fast = any(
-                    closing.is_closing_fast(tid, analysed_fps) for tid in gap.blocking_ids
+            if classifier is not None:
+                detections = smoother.update(detector.infer(frame, persist=True), t_seconds)
+                gap = None
+                raw = FrameVerdict(
+                    classifier.predict(frame), None, None, None, None, (),
+                    "Frame classification from manual team labels",
+                )
+            else:
+                # Smooth boxes and coast brief dropouts before any geometry reads
+                # them, so a one-sample miss neither erases a box from the display
+                # nor reopens the corridor in the verdict.
+                detections = smoother.update(
+                    detector.infer(frame, persist=True), t_seconds
                 )
 
-            if gap.n_candidates == 0:
-                empty_run += 1.0 / analysed_fps
-            else:
-                empty_run = 0.0
-            empty_confirmed = empty_run >= EMPTY_CONFIRM_SECONDS
+                gap = compute_gap(detections, meta.width, meta.height)
+                centre_closed = corridor_center_covered(detections, meta.width, meta.height)
 
-            raw = decide(
-                gap,
-                detection_count=len(detections),
-                closing_fast=closing_fast,
-                center_covered=centre_closed,
-                empty_corridor_confirmed=empty_confirmed,
-            )
+                blocking_distance = None
+                if gap.blocking_ids:
+                    for det in detections:
+                        if det.track_id in gap.blocking_ids:
+                            blocking_distance = estimate_distance_m(
+                                det.cls_name, det.height, meta.width
+                            )
+                            closing.update(det.track_id, blocking_distance)
+                            break
+
+                closing_fast = False
+                if gap.blocking_ids:
+                    closing_fast = any(
+                        closing.is_closing_fast(tid, analysed_fps) for tid in gap.blocking_ids
+                    )
+
+                if gap.n_candidates == 0:
+                    empty_run += 1.0 / analysed_fps
+                else:
+                    empty_run = 0.0
+                empty_confirmed = empty_run >= EMPTY_CONFIRM_SECONDS
+
+                raw = decide(
+                    gap,
+                    detection_count=len(detections),
+                    closing_fast=closing_fast,
+                    center_covered=centre_closed,
+                    empty_corridor_confirmed=empty_confirmed,
+                )
             shown = stabilizer.update(raw.verdict, analysed_fps)
 
             verdict_counts[shown] = verdict_counts.get(shown, 0) + 1
@@ -235,7 +247,7 @@ def analyse(
                 )
             current_segment.t1 = t_seconds
             current_segment.frame_count += 1
-            for tid in gap.blocking_ids:
+            for tid in (gap.blocking_ids if gap is not None else ()):
                 if tid not in current_segment.track_ids:
                     current_segment.track_ids.append(tid)
             if raw.gap_ratio is not None:
@@ -268,6 +280,7 @@ def analyse(
                             last_state.verdict if last_state else shown,
                             reason=(last_state or current_state).reason,
                             gap=(last_state or current_state).gap,
+                            classification_only=classifier is not None,
                             t_seconds=held_index / meta.fps,
                             raw_verdict=(last_state or current_state).raw_verdict,
                         )
@@ -280,6 +293,7 @@ def analyse(
                         shown,
                         reason=raw.reason,
                         gap=gap,
+                        classification_only=classifier is not None,
                         t_seconds=t_seconds,
                         raw_verdict=raw.verdict,
                     )
@@ -299,6 +313,7 @@ def analyse(
                         last_state.verdict,
                         reason=last_state.reason,
                         gap=last_state.gap,
+                        classification_only=classifier is not None,
                         t_seconds=held_index / meta.fps,
                         raw_verdict=last_state.raw_verdict,
                     )
@@ -348,6 +363,9 @@ def analyse(
         } if analysed_frames else {},
         "analysed_seconds": round(analysed_seconds, 2),
         "caveats": [
+            "Frame classifier trained on team verdicts from one recording.",
+            "YOLO26n COCO boxes are displayed for context and do not determine the verdict.",
+        ] if classifier is not None else [
             "Distances are monocular estimates from assumed object heights, not sensor readings.",
             "Verdict describes free lateral space in the ego corridor, not overall traffic safety.",
             (
@@ -363,7 +381,7 @@ def analyse(
             {
                 "source": os.path.abspath(video_path),
                 "detector": detector_kind,
-                "thresholds": {
+                "thresholds": None if classifier is not None else {
                     "safe_ratio": config.VERDICT_SAFE_RATIO,
                     "tight_ratio": config.VERDICT_TIGHT_RATIO,
                     "near_bucket_max_m": config.NEAR_BUCKET_MAX_M,

@@ -129,6 +129,12 @@ def probe(path: str) -> VideoMeta:
         duration = frame_count / fps
     if frame_count <= 0 and duration > 0:
         frame_count = int(round(duration * fps))
+    if frame_count <= 0:
+        # Browser recordings can omit both duration and frame count.
+        frame_count = sum(1 for _ in iter_frames(path))
+        if frame_count == 0:
+            raise VideoError("video contains no decodable frames")
+        duration = frame_count / fps
 
     return VideoMeta(
         path=path,

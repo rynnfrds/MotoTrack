@@ -827,8 +827,8 @@ form.addEventListener("submit", async (event) => {
     if (backendUrl) {
       result = await runRemoteBackendAnalysis(backendUrl, selected, detectorKind);
     } else {
-      if (detectorKind === "dashcam") {
-        throw new Error("Dashcam uses the FastAPI server. Enter its URL under Execution Mode & Remote Backend.");
+      if (["dashcam", "verdict"].includes(detectorKind)) {
+        throw new Error("This model uses FastAPI. Enter the server URL under Execution Mode & Remote Backend.");
       }
       result = await runInBrowserAnalysis(selected, detectorKind, maxSeconds);
     }
@@ -843,8 +843,8 @@ form.addEventListener("submit", async (event) => {
 });
 
 demoBtn.addEventListener("click", async () => {
-  if (document.getElementById("detector").value === "dashcam") {
-    showError("The built-in demo runs in the browser. Select coco or mixed, or upload a video and connect a FastAPI server for Dashcam.");
+  if (["dashcam", "verdict"].includes(document.getElementById("detector").value)) {
+    showError("The built-in demo runs in the browser. Select coco or mixed, or upload a video with a FastAPI server connected.");
     return;
   }
   submit.disabled = true;

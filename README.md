@@ -50,8 +50,7 @@ Alternatively, with Conda, run `conda env create -f environment.yml` from the
 repository root and then `conda activate mototrack`. The environment includes
 ffmpeg; download the weights with `python scripts/fetch_models.py --all`.
 For the optional desktop window or development tools, install `.[desktop]` or
-`.[dev]` with pip. The notebook installs its own training dependencies in its
-active Jupyter kernel and supports both local Jupyter and Google Colab.
+`.[dev]` with pip. The training notebooks support local Jupyter and Google Colab.
 
 ```bash
 uv venv --python 3.12 .venv
@@ -110,8 +109,7 @@ window picks the next free port automatically rather than refusing to start.
 
 A standalone web version lives in [`web/`](web/) with a matching [`vercel.json`](vercel.json).
 Because Vercel serverless functions cap bundle sizes at 250 MB and lack persistent
-background workers or `ffmpeg` for long PyTorch/Ultralytics video transcoding, the
-Vercel web app runs **100% client-side in the browser**:
+background workers or `ffmpeg` for long PyTorch/Ultralytics video transcoding, the Vercel frontend runs its default analysis in the browser and can also connect to a separate backend:
 
 - **In-Browser AI Engine (default on Vercel):** Uses TensorFlow.js (`COCO-SSD` WebGL)
   paired with a faithful JavaScript port ([`web/static/mototrack-engine.js`](web/static/mototrack-engine.js))
@@ -125,33 +123,25 @@ Vercel web app runs **100% client-side in the browser**:
   clock; the progress bar shows the recording pass, then the 10 fps analysis pass.
 - **Hybrid FastAPI Backend (optional):** Expand *Execution Mode & Remote Backend*
   in the UI and paste your local or tunnelled `mototrack web` URL to run native
-  YOLO26n checkpoints (`coco` or `mixed`) on your own server.
+  analysis with `coco`, `mixed`, `dashcam`, or `verdict` on your own server. The last two require this backend.
 
 To deploy to Vercel:
 
 1. Push this repository to GitHub / GitLab / Bitbucket, or run `npx vercel` from the project directory.
 2. Vercel automatically detects [`vercel.json`](vercel.json) and serves `web/` as the output directory.
 
-## Detectors
+## Analysis models
 
-Two pretrained checkpoints, both optional at runtime, swapped with `--detector`:
-
-| Name | Checkpoint | Why |
+| Option | Verdict source | Boxes |
 |---|---|---|
-| `coco` (default) | `yolo26n.pt`, COCO | Broad and well tested, filtered to road-user classes. |
-| `mixed` | `visaitech/vehicle-mixed-traffic-yolo26n` | Fine-tuned for South Asian mixed traffic; closer to Indonesian road conditions. |
+| `coco` (default) | Corridor geometry using YOLO26n COCO | YOLO26n COCO |
+| `mixed` | Corridor geometry using Visaitech Mixed | Visaitech Mixed |
+| `dashcam` | Corridor geometry using fine-tuned Motorcycle Dashcam YOLO26n | Dashcam YOLO26n |
+| `verdict` | Frame classifier trained on the team's SAFE, TIGHT, and BLOCKED labels | YOLO26n COCO, for visual context |
 
-Neither is declared the winner in advance. `compare-detectors` runs both against
-the same gold set and reports which won on your footage:
+The classifier stabilizes verdicts over time. It does not calculate gap or range estimates. The desktop **Demo Traffic Clip** button generates the same synthetic clip as the web demo and submits it to the selected local model. The browser-only demo uses scripted detections.
 
-```bash
-.venv/Scripts/python.exe -m mototrack.cli compare-detectors
-```
-
-On the default clip, `coco` wins: 100.0% binary accuracy and 41.7% 3-class over
-24 scored frames, against 74.1% and 37.0% for `mixed`. On the previous clip the
-ranking was reversed. That is the harness doing its job, and it is why the winner
-is measured per footage rather than assumed.
+Use `python scripts/fetch_models.py --all` for third-party weights. Copy the experiment's `motorcycle_dashcam_yolo26n_fineTune.pt` and `motorcycle_dashcam_verdict_linear.npz` into `models/` to enable the team models. Verdict mode also uses `yolo26n.pt` for boxes. `compare-detectors` compares COCO and Mixed on the original gold set.
 
 ## Measuring it honestly
 
@@ -170,16 +160,11 @@ is measured per footage rather than assumed.
 Current numbers are in [docs/METRICS.md](docs/METRICS.md). They are measured on
 one clip with one labeller and are reported as such.
 
-## Fine-tuning (optional)
+## Training and evaluation
 
-Nothing above needs training. If you later want to test whether fine-tuning beats
-the pretrained baseline on your own footage, `scripts/colab_train.ipynb` runs it
-on Colab free tier: it downloads only the labelled frames (skips the 12 GB of raw
-clips), fixes the dataset's `data.yaml` path bug, fine-tunes from `yolo26n.pt`,
-and exports `best.pt` into `models/`. Then re-run `compare-detectors` and see
-whether it actually won.
-
-A negative result is a valid outcome. Write it down either way.
+- [Verdict training notebook](scripts/colab_train.ipynb) and `python scripts/train_dashcam_verdict.py` train the CPU classifier from `all_images.csv` and the corresponding Motorcycle Dashcam images.
+- [YOLO box fine-tuning notebook](scripts/colab_train_yolo_boxes.ipynb) trains YOLO26n from Roboflow's person and vehicle boxes.
+- [Evaluation results](docs/METRICS.md#motorcycle-dashcam-experiments) separate detector mAP from agreement with manual verdict labels.
 
 ## Tests
 
@@ -187,7 +172,7 @@ A negative result is a valid outcome. Write it down either way.
 .venv/Scripts/python.exe -m pytest tests -q
 ```
 
-118 tests. Geometry, verdict logic and temporal smoothing are pure functions
+Geometry, verdict logic and temporal smoothing are pure functions
 tested against hand-computed layouts; the pipeline and overlay tests decode the
 real output video; the API tests run in-process via `TestClient` and never bind
 a port.
