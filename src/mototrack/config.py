@@ -50,6 +50,7 @@ MAX_WEB_VIDEO_SECONDS = 90.0
 
 DETECTOR_COCO = "coco"
 DETECTOR_MIXED = "mixed"
+DETECTOR_DASHCAM = "dashcam"
 DEFAULT_DETECTOR = DETECTOR_COCO
 
 MODEL_FILES = {
@@ -65,6 +66,9 @@ MODEL_FILES = {
             "/resolve/main/best.pt"
         ),
         "approx_bytes": 5_384_254,
+    },
+    DETECTOR_DASHCAM: {
+        "filename": "motorcycle_dashcam_yolo26n_fineTune.pt",
     },
 }
 

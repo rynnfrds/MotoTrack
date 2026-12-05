@@ -114,7 +114,7 @@ def cmd_preview_corridor(args: argparse.Namespace) -> int:
 def cmd_eval(args: argparse.Namespace) -> int:
     from .evaluate import evaluate, format_report
 
-    report = evaluate(args.gold, args.detector)
+    report = evaluate(args.gold, args.detector, weights=args.weights)
     print(format_report(report))
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
@@ -253,6 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument(
         "--detector", choices=sorted(config.MODEL_FILES), default=config.DEFAULT_DETECTOR
     )
+    ev.add_argument("--weights", help="custom checkpoint; use --detector mixed for non-COCO classes")
     ev.add_argument("--json", default=None, help="also write the report as JSON")
     ev.set_defaults(func=cmd_eval)
 

@@ -1,5 +1,6 @@
 # Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -10,14 +11,26 @@ htmlcov/
 # Models (downloaded, large, AGPL-3.0 third-party weights)
 models/
 *.pt
+*.pth
 *.onnx
+*.npz
 
 # Data and generated outputs
 deliverables/
 data/gold/
+/data/moto dash cam by ejs-space roboflow/
 data/raw/
 out/
 app/jobs/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.zip
+*.ppt
+*.pptx
+.presentation-build/
+MotoTrack_Model_Artifacts/
 *.mp4
 *.mov
 *.webm

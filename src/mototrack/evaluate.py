@@ -100,6 +100,14 @@ def load_gold(path: str) -> list[GoldRow]:
 def _frame_at(video_path: str, frame_index: int):
     import cv2
 
+    if os.path.splitext(video_path)[1].lower() in {".jpg", ".jpeg", ".png"}:
+        if frame_index != 0:
+            raise ValueError(f"image gold rows must use frame 0: {video_path}")
+        frame = cv2.imread(video_path)
+        if frame is None:
+            raise RuntimeError(f"cannot read image {video_path}")
+        return frame
+
     cap = cv2.VideoCapture(video_path)
     try:
         if not cap.isOpened():
@@ -134,13 +142,13 @@ def predict_frame(detector, frame) -> str:
     return result.verdict
 
 
-def evaluate(gold_path: str, detector_kind: str = config.DEFAULT_DETECTOR) -> dict:
+def evaluate(gold_path: str, detector_kind: str = config.DEFAULT_DETECTOR, *, weights: str | None = None) -> dict:
     """Score one detector against the gold set."""
     rows = load_gold(gold_path)
     if not rows:
         return {"total": 0, "detector": detector_kind, "error": "gold set is empty"}
 
-    detector = build_detector(detector_kind)
+    detector = build_detector(detector_kind, **({'weights': weights} if weights else {}))
     three_class = ConfusionMatrix()
     binary_correct = 0
     binary_total = 0
@@ -173,6 +181,7 @@ def evaluate(gold_path: str, detector_kind: str = config.DEFAULT_DETECTOR) -> di
 
     return {
         "detector": detector_kind,
+        "weights": os.path.abspath(weights) if weights else None,
         "gold": os.path.abspath(gold_path),
         "total": len(rows),
         "scored": binary_total,
@@ -195,7 +204,7 @@ def evaluate(gold_path: str, detector_kind: str = config.DEFAULT_DETECTOR) -> di
         "frames": per_frame,
         "caveats": [
             "Metrics describe verdict agreement with one human labeller, not detector mAP.",
-            "No labelled bounding-box split exists for this footage, so no mAP is claimed.",
+            "This verdict evaluation does not score bounding boxes or report detector mAP.",
             "Single-frame scoring omits the temporal stabilisation used in the full pipeline.",
         ],
     }
@@ -203,7 +212,7 @@ def evaluate(gold_path: str, detector_kind: str = config.DEFAULT_DETECTOR) -> di
 
 def compare_detectors(gold_path: str) -> dict:
     """Run every detector on the same gold set so the winner is empirical."""
-    results = {kind: evaluate(gold_path, kind) for kind in sorted(config.MODEL_FILES)}
+    results = {kind: evaluate(gold_path, kind) for kind in (config.DETECTOR_COCO, config.DETECTOR_MIXED)}
     ranked = sorted(
         (k for k, v in results.items() if v.get("binary_accuracy") is not None),
         key=lambda k: results[k]["binary_accuracy"],

@@ -52,10 +52,11 @@ def download(url: str, dest: str, approx_bytes: int | None = None) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    downloadable = {kind for kind, spec in config.MODEL_FILES.items() if "url" in spec}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--detector",
-        choices=sorted(config.MODEL_FILES),
+        choices=sorted(downloadable),
         default=config.DEFAULT_DETECTOR,
         help="which detector checkpoint to fetch (default: %(default)s)",
     )
@@ -64,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    kinds = sorted(config.MODEL_FILES) if args.all else [args.detector]
+    kinds = sorted(downloadable) if args.all else [args.detector]
     for kind in kinds:
         spec = config.MODEL_FILES[kind]
         download(

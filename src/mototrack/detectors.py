@@ -103,6 +103,10 @@ class _UltralyticsDetector:
 
         self.weights_path = weights or model_path(self.kind)
         if not os.path.exists(self.weights_path):
+            if self.kind == config.DETECTOR_DASHCAM:
+                raise FileNotFoundError(
+                    f"weights not found: {self.weights_path}; copy the fine-tuned Dashcam checkpoint into models/"
+                )
             raise FileNotFoundError(
                 f"weights not found: {self.weights_path}\n"
                 f"run: python scripts/fetch_models.py --detector {self.kind}"
@@ -204,9 +208,17 @@ class MixedTrafficDetector(_UltralyticsDetector):
         super().__init__(**kwargs)
 
 
+class DashcamDetector(MixedTrafficDetector):
+    """Fine-tuned Motorcycle Dashcam detector with person and vehicle classes."""
+
+    name = "dashcam"
+    kind = config.DETECTOR_DASHCAM
+
+
 DETECTORS = {
     config.DETECTOR_COCO: CocoDetector,
     config.DETECTOR_MIXED: MixedTrafficDetector,
+    config.DETECTOR_DASHCAM: DashcamDetector,
 }
 
 
