@@ -13,6 +13,7 @@ models/
 *.onnx
 
 # Data and generated outputs
+deliverables/
 data/gold/
 data/raw/
 out/
