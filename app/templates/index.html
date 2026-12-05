@@ -94,6 +94,7 @@
                   <span class="hint">coco is the default: it abdicated on 6 of 30 gold frames and never contradicted the labeller on the rest.</span>
                 </div>
                 <button type="submit" class="btn primary" id="submit" disabled>Analyse clip</button>
+                <button type="button" class="btn secondary" id="demoBtn">Demo traffic clip</button>
                 <p class="note">
                   The first {{ max_seconds }} seconds are analysed. Long clips are truncated, not
                   rejected, and this runs on CPU.
@@ -198,6 +199,7 @@
       </main>
     </div>
   </div>
+<script src="/static/mototrack-engine.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

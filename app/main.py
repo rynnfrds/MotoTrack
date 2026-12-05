@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -250,5 +250,11 @@ async def health(request: Request):
 
 
 os.makedirs(JOBS_DIR, exist_ok=True)
+@app.get("/static/mototrack-engine.js", include_in_schema=False)
+def demo_engine():
+    path = os.path.join(os.path.dirname(BASE_DIR), "web", "static", "mototrack-engine.js")
+    return FileResponse(path, media_type="application/javascript")
+
+
 app.mount("/media", StaticFiles(directory=JOBS_DIR), name="media")
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")

@@ -3,6 +3,7 @@ const fileInput = document.getElementById("file");
 const browse = document.getElementById("browse");
 const filenameEl = document.getElementById("filename");
 const submit = document.getElementById("submit");
+const demoBtn = document.getElementById("demoBtn");
 const form = document.getElementById("upload");
 const errorEl = document.getElementById("error");
 const statusEl = document.getElementById("status");
@@ -85,6 +86,7 @@ async function poll(jobId) {
   if (job.status === "failed") {
     statusEl.hidden = true;
     submit.disabled = false;
+    demoBtn.disabled = false;
     showError(job.error || "analysis failed");
     return;
   }
@@ -93,15 +95,43 @@ async function poll(jobId) {
   setTimeout(() => poll(jobId).catch((error) => {
     statusEl.hidden = true;
     submit.disabled = false;
+    demoBtn.disabled = false;
     showError(error.message);
   }), 900);
 }
+
+demoBtn.addEventListener("click", async () => {
+  demoBtn.disabled = true;
+  submit.disabled = true;
+  showError("");
+  statusEl.hidden = false;
+  statusText.textContent = "Recording demo traffic clip";
+  statusPct.textContent = "0%";
+  fill.style.width = "0%";
+  try {
+    const blob = await window.MotoTrackEngine.generateDemoVideoBlob({
+      onProgress(fraction) {
+        const progress = `${Math.round(fraction * 100)}%`;
+        fill.style.width = progress;
+        statusPct.textContent = progress;
+      },
+    });
+    setFile(new File([blob], "demo_traffic_pov.webm", { type: blob.type || "video/webm" }));
+    form.requestSubmit();
+  } catch (error) {
+    statusEl.hidden = true;
+    demoBtn.disabled = false;
+    submit.disabled = !selected;
+    showError(error.message);
+  }
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!selected) return;
 
   submit.disabled = true;
+  demoBtn.disabled = true;
   showError("");
   statusEl.hidden = false;
   statusText.textContent = "Uploading";
@@ -122,11 +152,13 @@ form.addEventListener("submit", async (event) => {
     poll(payload.id).catch((error) => {
       statusEl.hidden = true;
       submit.disabled = false;
+      demoBtn.disabled = false;
       showError(error.message);
     });
   } catch (error) {
     statusEl.hidden = true;
     submit.disabled = false;
+    demoBtn.disabled = false;
     showError(error.message);
   }
 });
