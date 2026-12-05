@@ -215,7 +215,7 @@ def annotate(
     if not classification_only:
         if gap is None:
             gap = compute_gap(detections, width, height)
-        draw_corridor(out, verdict)
+    draw_corridor(out, verdict)
     draw_detections(out, detections, gap.blocking_ids if gap is not None else ())
     draw_hud(out, verdict, gap, reason, t_seconds, raw_verdict=raw_verdict)
     return out
